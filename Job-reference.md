@@ -493,6 +493,10 @@ environmentVariables {
     loadFilesFromMaster(boolean loadFromMaster)
     keepSystemVariables(boolean keepSystemVariables)
     keepBuildVariables(boolean keepBuildVariables)
+    overrideBuildParameters(boolean overrideBuildParameters = true) // since 1.30
+    contributors {
+        populateToolInstallations() // requires the SharedObjects Plugin, since 1.30
+    }
 }
 ```
 
@@ -574,6 +578,11 @@ git {
     browser { // since 1.26
         stash(String url) // URL to the Stash repository, optional
     }
+    strategy { // since 1.30
+        inverse()
+        ancestry(int maxAgeInDays, String commit)
+        gerritTrigger()
+    }
     configure(Closure configure) // optional configure block, the GitSCM node is passed in
 }
 
@@ -649,30 +658,133 @@ git {
 ## Subversion
 
 ```groovy
-svn(String svnUrl, String localDir='.', Closure configure = null)
-```
-
-Add Subversion source. 'svnUrl' is self explanatory. 'localDir' sets the <local> tag (which is set to '.' if you leave this arg out). The Configure block is handed a hudson.scm.SubversionSCM node.
-
-You can use the Configure block to configure additional svn nodes such as a <browser> node. First a FishEyeSVN example:
-
-```groovy
-svn('http://svn.apache.org/repos/asf/xml/crimson/trunk/') { svnNode ->
-    svnNode / browser(class:'hudson.scm.browsers.FishEyeSVN') {
-        url 'http://mycompany.com/fisheye/repo_name'
-        rootModule 'my_root_module'
+job {
+    scm {
+        svn(String svnUrl, Closure configure = null)
+        svn(String svnUrl, String localDir, Closure configure = null)
+        svn { // since 1.30
+            location(String svnUrl) {           // at least on required
+                directory(String directory)     // defaults to '.'
+                credentials(String credentials)
+                depth(SvnDepth depth)           // defaults to INFINITY
+            }
+            checkoutStrategy(SvnCheckoutStrategy strategy)
+            excludedRegions(String... patterns)
+            excludedRegions(Iterator<String> patterns)
+            includedRegions(String... patterns)
+            includedRegions(Iterable<String> patterns)
+            excludedUsers(String... users)
+            excludedUsers(Iterable<String> users)
+            excludedCommitMessages(String... patterns)
+            excludedCommitMessages(Iterable<String> patterns)
+            excludedRevisionProperty(String revisionProperty)
+            configure(Closure configure) // the scm node is passed into the configure block
+        }
     }
 }
 ```
 
-and now a ViewSVN example:
+Adds a Subversion SCM source. The first two variants are shortcuts for simpler SVN configurations, the last variant
+should be used for advanced configurations.
+
+When using the advanced variant, at least one location must be configured in order for the SVN plugin to operate
+correctly. By default, files are checked out into the workspace directory. To change this behaviour specify an
+alternate directory using the `directory` option. Directories specified using `directory` are relative to the workspace
+directory.
+
+Valid values for `checkoutStrategy` are `SvnCheckoutStrategy.Update` (the default), `SvnCheckoutStrategy.Checkout`,
+`SvnCheckoutStrategy.UpdateWithClean` or `SvnCheckoutStrategy.UpdateWithRevert`.
+
+Valid values for `depth` are `SvnDepth.INFINITY` (the default), `SvnDepth.EMPTY`, `SvnDepth.IMMEDIATES`,
+`SvnDepth.FILES` and `SvnDepth.AS_IT_IS`.
+
+`excludedRegions`, `includedRegions`, `excludedUsers` and `excludedCommitMessages` can be called multiple times to
+exclude or include more patterns or users.
+
+Version 2.0 or later of the Subversion Plugin is required to use the `credentials` method. The parameter can either be
+the credentials` description or its UUID.
+
 ```groovy
-svn('http://svn.apache.org/repos/asf/xml/crimson/trunk/') { svnNode ->
-    svnNode / browser(class:'hudson.scm.browsers.ViewSVN') / url << 'http://mycompany.com/viewsvn/repo_name'
+// checkout a project into the workspace directory
+job {
+    scm {
+        svn('https://svn.mydomain.com/repo/project1/trunk')
+    }
+}
+
+// checkout multiple projects
+job {
+    scm {
+        svn {
+            location('https://svn.mydomain.com/repo/project1/trunk')
+            location('https://svn.mydomain.com/repo/project2/trunk') {
+                directory('proj2')
+            }
+        }
+    }
+}
+
+// do a sparse checkout
+job {
+    scm {
+        svn {
+            location('https://svn.mydomain.com/repo/project/trunk') {
+                directory('proj2')
+                depth(SvnDepth.EMPTY)
+            }
+        }
+    }
+}
+
+// using a different checkout strategy
+job {
+    scm {
+        svn {
+            location('https://svn.mydomain.com/repo/project1/trunk')
+            checkoutStrategy(SvnCheckoutStrategy.Checkout)
+        }
+    }
+}
+
+// configure excluded and included regions
+job {
+    scm {
+        svn {
+            location('https://svn.mydomain.com/repo/project1/trunk')
+            excludedRegions('/project1/trunk/.*\\.html')
+            includedRegions('/project1/trunk/src/.*\\.java', '/project1/trunk/src/.*\\.groovy')
+        }
+    }
+}
+
+// configure excluded users, commit messages, and an excluded revision property
+job {
+    scm {
+        svn {
+            location('https://svn.mydomain.com/repo/project1/trunk')
+            excludedUsers('jsmith')
+            excludedUsers('jdoe', 'sally')
+            excludedCommitMessages('[Bb][Aa][Dd]')
+            excludedRevisionProperty('mycompany:dontbuild')
+        }
+    }
+}
+
+// configure repository browser
+job {
+    scm {
+        svn {
+            location('https://svn.mydomain.com/repo/project1/trunk')
+            configure { scmNode ->
+                scmNode / browser(class: 'hudson.scm.browsers.FishEyeSVN') {
+                    url('http://mycompany.com/fisheye/repo_name')
+                    rootModule('my_root_module')
+                }
+            }
+        }
+    }
 }
 ```
-
-For more details on using the configure block syntax, see our [dedicated page](configure-block).
 
 ## Perforce
 
@@ -1026,7 +1138,9 @@ job {
             noActivity(int seconds = 180)
             absolute(int minutes = 3)                  // default
             likelyStuck()
-            failBuild(boolean fail = true)
+            failBuild()
+            failBuild(boolean fail)                    // deprecated since 1.30
+            abortBuild()                               // since 1.30
             writeDescription(String description)
         }
     }
@@ -1105,13 +1219,14 @@ job {
 }
 ```
 
-When the timeout happens, the default action is to abort if no other actions are configured. There are two other
-actions:
+When the timeout happens, the default action is to abort if no other actions are configured. There are three
+configurable actions:
 
 - Fail the build
+- Abort the build
 - Add a build description
 
-They are both simultaneously allowed and configured like this:
+They can be configured like this:
 
 ```groovy
 job {
@@ -1274,21 +1389,24 @@ job {
 (since 1.28)
 
 ## Environment Variables
+
 ```groovy
 job {
-  wrappers {
-    environmentVariables {
-      scriptFile(String filePath)
-      script(String content)
-      env(Object key, Object value)
-      envs(Map<Object, Object> map)
-      propertiesFile(String filePath)
+    wrappers {
+        environmentVariables {
+            scriptFile(String filePath)
+            script(String content)
+            env(Object key, Object value)
+            envs(Map<Object, Object> map)
+            propertiesFile(String filePath)
+            groovy(String groovyScript)     // since 1.30
+        }
     }
-  }
 }
 ```
 
-Injects environment variables into the build. Requires the [EnvInject plugin](https://wiki.jenkins-ci.org/display/JENKINS/EnvInject+Plugin).
+Injects environment variables into the build. Requires the
+[EnvInject plugin](https://wiki.jenkins-ci.org/display/JENKINS/EnvInject+Plugin).
 
 (Since 1.21)
 
@@ -1723,6 +1841,34 @@ job {
 ```
 
 (since 1.28)
+
+## Custom Tools Plugin
+
+```groovy
+job {
+    wrappers {
+        customTools(Iterable<String> toolNames) {
+            skipMasterInstallation(boolean value = true)  // defaults to false
+            convertHomesToUppercase(boolean value = true) // defaults to false
+        }
+    }
+}
+```
+
+Specifies custom tools to add to the build environment. Requires the
+[Custom Tools Plugin](https://wiki.jenkins-ci.org/display/JENKINS/Custom+Tools+Plugin).
+
+```groovy
+job {
+    wrappers {
+        customTools(['NodeJS', 'figlet']) {
+            skipMasterInstallation()
+        }
+    }
+}
+```
+
+(since 1.30)
 
 # Build Steps
 
@@ -2263,6 +2409,7 @@ job(type: Multijob) {
                 disableJob(boolean exposedScm = true) // since 1.25
                 killPhaseCondition(String killPhaseCondition) // since 1.25
                 nodeLabel(String paramName, String nodeLabel) // since 1.26
+                configure(Closure configClosure) // since 1.30
             }
         }
     }
@@ -2303,6 +2450,10 @@ job(type: Multijob) {
                 gitRevision()
                 prop('prop1', 'value1')
                 nodeLabel('lParam', 'my_nodes')
+                configure { phaseJobConfig ->
+                  phaseJobConfig / enableCondition << 'true'
+                  phaseJobConfig / condition << '${RUN_JOB} == "true"'
+                }
             }
         }
    }
@@ -2865,6 +3016,7 @@ job {
                 allowClaimingOfFailedTests()
                 publishTestAttachments()
                 publishTestStabilityData()
+                publishFlakyTestsReport() // since 1.30
             }
         }
     }
@@ -2875,7 +3027,9 @@ Supports archiving JUnit results for each build. The
 [Claim Plugin](https://wiki.jenkins-ci.org/display/JENKINS/Claim+plugin) is required for `allowClaimingOfFailedTests`.
 The [JUnit Attachments Plugin](https://wiki.jenkins-ci.org/display/JENKINS/JUnit+Attachments+Plugin) is required for
 `publishTestAttachments`. The [Test Stability Plugin](https://wiki.jenkins-ci.org/display/JENKINS/Test+stability+plugin)
-is required for `publishTestStabilityData`.
+is required for `publishTestStabilityData`. The
+[Flaky Test Handler Plugin](https://wiki.jenkins-ci.org/display/JENKINS/Flaky+Test+Handler+Plugin) is required for
+`publishFlakyTestsReport`.
 
 ```groovy
 job {
@@ -2931,19 +3085,44 @@ job {
 ```
 
 ## Jabber Publisher
+
 ```groovy
-publishJabber(String target, String strategyName, String channelNotificationName, Closure jabberClosure) {
-    strategyName 'ALL' // ALL, FAILURE_AND_FIXED, ANY_FAILURE, STATECHANGE_ONLY
-    notifyOnBuildStart false
-    notifySuspects false
-    notifyCulprits false
-    notifyFixers false
-    notifyUpstreamCommitters false
-    channelNotificationName 'Default' // Default, SummaryOnly, BuildParameters, PrintFailingTests
+job {
+    publishers {
+        publishJabber(String target, String strategyName, String channelNotificationName,
+                      Closure jabberClosure = null)        // deprecated since 1.30
+        publishJabber(String target, String strategyName,
+                      Closure jabberClosure = null)        // deprecated since 1.30
+        publishJabber(String target) {
+            strategyName(String strategy)                  // defaults to 'ALL'
+            notifyOnBuildStart(boolean value = true)       // defaults to false
+            notifySuspects(boolean value = true)           // defaults to false
+            notifyCulprits(boolean value = true)           // defaults to false
+            notifyFixers(boolean value = true)             // defaults to false
+            notifyUpstreamCommitters(boolean value = true) // defaults to false
+            channelNotificationName(String name)           // defaults to 'Default'
+        }
+    }
 }
 ```
 
-Supports <a href="https://wiki.jenkins-ci.org/display/JENKINS/Jabber+Plugin">Jabber Plugin</a>. A few arguments can be specified in the method call or in the closure.
+Enables Jenkins to send build notifications via Jabber. Requires the
+[Jabber Plugin](https://wiki.jenkins-ci.org/display/JENKINS/Jabber+Plugin).
+
+Valid values for `strategyName` are `ALL`, `FAILURE_AND_FIXED`, `ANY_FAILURE` and `STATECHANGE_ONLY`. Valid values for
+`channelNotificationName` are `Default`, `SummaryOnly`, `BuildParameters` and `PrintFailingTests`.
+
+```groovy
+job {
+    publishers {
+        publishJabber('*room@example.org') {
+            strategyName('STATECHANGE_ONLY')
+            notifySuspects()
+            channelNotificationName('BuildParameters')
+        }
+    }
+}
+```
 
 ## SCP Publisher
 
@@ -4316,6 +4495,53 @@ job {
 ```
 
 (since 1.26)
+
+## Label Parameter
+
+```groovy
+job {
+    parameters {
+        labelParam(String name) {
+            defaultValue(String default)
+            description(String description)
+            allNodes(String trigger = 'allCases', String eligibility = 'AllNodeEligibility') // optional
+        }
+    }
+}
+```
+
+Defines a label used to identify/restrict the node where this job should run on. Requires the
+[NodeLabel Parameter Plugin](https://wiki.jenkins-ci.org/display/JENKINS/NodeLabel+Parameter+Plugin).
+
+`allNodes` defines if a job should be run on all nodes matching the label. If specified it will set the trigger and node
+eligibility criteria.
+
+`trigger` defines in which case a build on the next node should be triggered, must be one of `'allCases'`,
+`'success'` or `'unstable'`.
+
+`eligibility` defines how selected offline nodes should be handled, must be one of `'AllNodeEligibility'`,
+`'IgnoreOfflineNodeEligibility'` or `'IgnoreTempOfflineNodeEligibility'`.
+
+```groovy
+job {
+    parameters {
+        labelParam('MY_LABEL')
+    }
+}
+
+// runs on all nodes which are labeled with "linux" and are online
+job {
+    parameters {
+        labelParam('MY_LABEL') {
+            defaultValue('linux')
+            description('Select nodes')
+            allNodes('allCases', 'IgnoreOfflineNodeEligibility')
+        }
+    }
+}
+```
+
+(since 1.30)
 
 # Workflow Definitions
 
