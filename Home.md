@@ -1,9 +1,12 @@
 Welcome to the jenkins-job-dsl wiki!
 
+The formal documentation / exhaustive reference of syntax is detailed in [[Job DSL Commands]].
+There are also tips on [[more advanced usage and workflows|User Power Moves]].
+
+## Getting Started
 Highly recommended starting point is [[the tutorial|Tutorial - Using the Jenkins Job DSL]]
 
-Once you know how to create a "seed" job from the tutorial, start looking at the [[Real World Examples]] for examples to steal from.
-**For formal documentation, the [[Job DSL Commands]]** page has what is available directly in the DSL at this time, and there are also some [[User Power Moves]] you can try to make your life easier.
+Once you know how to create a "seed" job from the tutorial, start looking at the [[real world examples|Real World Examples]] for examples to steal from.
 
 After you get familiar with some of the commands, try them out at the [Job DSL Playground](http://job-dsl.herokuapp.com/).
 
@@ -12,8 +15,7 @@ It's also possible (and easy) to [[define your own DSL commands|Extending the DS
 
 There is a lots of information in [the forum](https://groups.google.com/forum/#!forum/job-dsl-plugin), some of which is making its way to the [[FAQ|Frequently Asked Questions]].
 
-Have a look at the [Jenkins Job DSL Gradle Example](https://github.com/sheehan/job-dsl-gradle-example) to see how to
-organize a SCM repository for Job DSL scripts.
+Have a look at the [Jenkins Job DSL Gradle example](https://github.com/sheehan/job-dsl-gradle-example) to see how to organize a SCM repository for Job DSL scripts.
 
 And finally, if you want to get more involved, here's [how to contribute](https://github.com/jenkinsci/job-dsl-plugin/blob/master/CONTRIBUTING.md)...
 
