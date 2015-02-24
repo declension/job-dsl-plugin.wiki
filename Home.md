@@ -1,8 +1,8 @@
 Welcome to the jenkins-job-dsl wiki!
 
-* The formal documentation / exhaustive reference of syntax is detailed in [[Job DSL Commands]].
+* The formal documentation and full syntax reference is detailed in [[Job DSL Commands]].
 * There are also tips on [[more advanced usage and workflows|User Power Moves]].
-* There is a lots of information in [the forum](https://groups.google.com/forum/#!forum/job-dsl-plugin), some of which is making its way to the [[FAQ|Frequently Asked Questions]].
+* [The forum](https://groups.google.com/forum/#!forum/job-dsl-plugin) has lots of information, some of which is making its way to the [[FAQ|Frequently Asked Questions]].
 * If you want to get more involved, here's [how to contribute](https://github.com/jenkinsci/job-dsl-plugin/blob/master/CONTRIBUTING.md)...
 
 ## Getting Started
